@@ -1,0 +1,74 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum Role {
+  ADMIN
+  USER
+}
+
+enum AccountStatus {
+  ACTIVE
+  INACTIVE
+}
+
+enum TxType {
+  CREDIT
+  DEBIT
+}
+
+model User {
+  id           String   @id @default(cuid())
+  name         String
+  email        String   @unique
+  mobile       String   @unique
+  passwordHash String
+  role         Role     @default(USER)
+  image        String?  // profile picture
+  address      String?
+  account      Account?
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  transactions Tx[]      @relation("UserTransactions")
+  logs         Log[]
+}
+
+model Account {
+  id            String        @id @default(cuid())
+  accountNumber String        @unique
+  status        AccountStatus @default(INACTIVE)
+  balance       Decimal       @default(0) @db.Decimal(18, 2)
+  userId        String        @unique
+  user          User          @relation(fields: [userId], references: [id])
+  createdAt     DateTime      @default(now())
+  updatedAt     DateTime      @updatedAt
+
+  transactions  Tx[]
+}
+
+model Tx {
+  id              String    @id @default(cuid())
+  type            TxType
+  amount          Decimal   @db.Decimal(18, 2)
+  accountId       String
+  account         Account   @relation(fields: [accountId], references: [id])
+  createdByUserId String
+  createdBy       User      @relation("UserTransactions", fields: [createdByUserId], references: [id])
+  createdAt       DateTime  @default(now())
+}
+
+model Log {
+  id        String   @id @default(cuid())
+  log       String
+  haveError Boolean  @default(false)
+  userId    String?
+  user      User?    @relation(fields: [userId], references: [id])
+  type      Int      // 1 -> Web, 2 -> Backend REST API
+  createdAt DateTime @default(now())
+}
